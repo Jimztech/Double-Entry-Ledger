@@ -1,0 +1,45 @@
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
+
+enum Direction { DEBIT CREDIT }
+
+model Account {
+  id            String        @id @default(uuid())
+  name          String
+  currency      String        @db.Char(3)
+  balance       BigInt        @default(0)
+  allowNegative Boolean       @default(false) // true only for system accounts (e.g. treasury)
+  createdAt     DateTime      @default(now())
+  entries       LedgerEntry[]
+}
+
+model Transfer {
+  id             String        @id @default(uuid())
+  idempotencyKey String        @unique
+  reference      String?
+  createdAt      DateTime      @default(now())
+  entries        LedgerEntry[]
+}
+
+model LedgerEntry {
+  id           String    @id @default(uuid())
+  transferId   String
+  accountId    String
+  direction    Direction
+  amount       BigInt
+  balanceAfter BigInt
+  createdAt    DateTime  @default(now())
+  transfer     Transfer  @relation(fields: [transferId], references: [id])
+  account      Account   @relation(fields: [accountId], references: [id])
+
+  @@index([accountId, createdAt])
+}
+
+model IdempotencyRecord {
+  key          String   @id
+  requestHash  String
+  status       String   // PROCESSING | DONE
+  responseCode Int?
+  responseBody Json?
+  createdAt    DateTime @default(now())
+}
